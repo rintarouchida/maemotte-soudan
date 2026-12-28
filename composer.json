@@ -60,17 +60,17 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
-            "npm run check",
-            "npm run types:check",
-            "@test"
+            "@lint:check",
+            "@types:check",
+            "@test",
+            "@front:check",
+            "npm run build"
         ],
         "types:check": [
-            "phpstan analyse"
+            "phpstan analyse --no-progress --memory-limit=1G"
         ],
         "test": [
             "@php artisan config:clear --ansi",
-            "@lint:check",
-            "@types:check",
             "@php artisan test"
         ],
         "post-autoload-dump": [
@@ -85,6 +85,11 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "front:check": [
+            "@php artisan wayfinder:generate --with-form",
+            "npm run check",
+            "npm run types:check"
         ]
     },
     "extra": {

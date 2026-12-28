@@ -7,7 +7,7 @@
         "dev": "vp dev",
         "check": "vp check",
         "check:fix": "vp check --fix",
-        "types:check": "svelte-check --tsconfig ./tsconfig.json"
+        "types:check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
     },
     "dependencies": {
         "@inertiajs/svelte": "^3.0.0",
