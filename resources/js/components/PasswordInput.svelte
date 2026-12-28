@@ -12,20 +12,19 @@
 <div class="relative">
     <Input
         type={showPassword ? 'text' : 'password'}
-        class={cn('pr-10', className)}
+        class={cn('pr-12', className)}
         {...rest}
     />
     <button
         type="button"
         onclick={() => (showPassword = !showPassword)}
         class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 focus-visible:outline-none focus-visible:ring-[3px]"
-        aria-label={showPassword ? 'Hide password' : 'Show password'}
-        tabindex={-1}
+        aria-label={showPassword ? 'パスワードを隠す' : 'パスワードを表示する'}
     >
         {#if showPassword}
-            <EyeOff class="size-4" />
+            <EyeOff class="size-5" />
         {:else}
-            <Eye class="size-4" />
+            <Eye class="size-5" />
         {/if}
     </button>
 </div>

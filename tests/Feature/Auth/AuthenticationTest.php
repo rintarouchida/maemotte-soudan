@@ -3,92 +3,110 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\RateLimiter;
-use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_screen_can_be_rendered()
+    public function test_シーダーで作った管理者がログインできる(): void
     {
-        $response = $this->get(route('login'));
+        config(['admin.email' => 'admin@example.com', 'admin.password' => 'secret-password']);
+        $this->seed(AdminSeeder::class);
+        $this->seed(AdminSeeder::class);
 
-        $response->assertOk();
-    }
+        $this->assertDatabaseCount('users', 1);
 
-    public function test_users_can_authenticate_using_the_login_screen()
-    {
-        $user = User::factory()->create();
-
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
+        $this->post('/login', ['email' => 'admin@example.com', 'password' => 'secret-password'])
+            ->assertRedirect('/admin/bookings');
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
     }
 
-    /* @chisel-2fa */
-    public function test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge()
-    {
-        $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-        ]);
-
-        $user = User::factory()->withTwoFactor()->create();
-
-        $response = $this->post(route('login'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
-
-        $response->assertRedirect(route('two-factor.login'));
-        $response->assertSessionHas('login.id', $user->id);
-        $this->assertGuest();
-    }
-    /* @end-chisel-2fa */
-
-    public function test_users_can_not_authenticate_with_invalid_password()
+    public function test_パスワードが違うとログインできない(): void
     {
         $user = User::factory()->create();
 
-        $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+        $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => 'メールアドレスまたはパスワードが正しくありません。']);
 
         $this->assertGuest();
     }
 
-    public function test_users_can_logout()
+    public function test_失敗が続くと正しいパスワードでも一時的にログインできない(): void
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->post(route('logout'));
+        foreach (range(1, 5) as $ignored) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+        }
 
-        $response->assertRedirect(route('home'));
+        $response = $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertStringContainsString('一時的に制限しています', session('errors')->first('email'));
+        $this->assertGuest();
+    }
+
+    public function test_ログアウトするとログイン画面へ移動する(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post('/logout')
+            ->assertRedirect('/login');
 
         $this->assertGuest();
     }
 
-    public function test_users_are_rate_limited()
+    #[DataProvider('adminUrls')]
+    public function test_未ログインでは管理画面に入れない(string $url): void
     {
-        $user = User::factory()->create();
+        $this->get($url)->assertRedirect('/login');
+    }
 
-        RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+    #[DataProvider('adminUrls')]
+    public function test_ログインすると管理画面を開ける(string $url): void
+    {
+        $this->actingAs(User::factory()->create())->get($url)->assertOk();
+    }
 
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function adminUrls(): array
+    {
+        return [
+            '予約一覧' => ['/admin/bookings'],
+            '受付枠の設定' => ['/admin/slots'],
+        ];
+    }
 
-        $response->assertTooManyRequests();
+    public function test_ログイン済みでログイン画面を開くと予約一覧へ移動する(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/admin/bookings');
+    }
+
+    #[DataProvider('removedUrls')]
+    public function test_削除した機能のurlは存在しない(string $url): void
+    {
+        $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function removedUrls(): array
+    {
+        return [
+            '新規登録' => ['/register'],
+            'パスワード再設定' => ['/forgot-password'],
+            'メール確認' => ['/email/verify'],
+            'パスワード確認' => ['/user/confirm-password'],
+            '2要素認証' => ['/two-factor-challenge'],
+            '設定画面' => ['/settings/profile'],
+            'ダッシュボード' => ['/dashboard'],
+        ];
     }
 }

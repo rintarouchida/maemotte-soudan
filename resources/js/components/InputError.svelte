@@ -9,7 +9,7 @@
 </script>
 
 {#if message}
-    <div class={className}>
-        <p class="text-sm text-red-600 dark:text-red-500">{message}</p>
+    <div class={className} role="alert">
+        <p class="text-base text-destructive">{message}</p>
     </div>
 {/if}

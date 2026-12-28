@@ -1,33 +1,21 @@
 import { createInertiaApp } from '@inertiajs/svelte';
-import AppLayout from '@/layouts/AppLayout.svelte';
+import AdminLayout from '@/layouts/AdminLayout.svelte';
 import AuthLayout from '@/layouts/AuthLayout.svelte';
-import SettingsLayout from '@/layouts/settings/Layout.svelte';
+import PublicLayout from '@/layouts/PublicLayout.svelte';
 import { initializeFlashToast } from '@/lib/flash-toast';
-import { initializeTheme } from '@/lib/theme.svelte';
-
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
-        switch (true) {
-            case name === 'Welcome':
-                return null;
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
-            default:
-                return AppLayout;
+        if (name.startsWith('auth/')) {
+            return AuthLayout;
         }
+
+        return name.startsWith('admin/') ? AdminLayout : PublicLayout;
     },
     progress: {
-        color: '#4B5563',
+        color: '#1d3461',
     },
 });
 
-// This will set light / dark mode on page load...
-initializeTheme();
-
-// This will listen for flash toast data from the server...
+// サーバーから届いた完了メッセージを、画面の隅に表示する
 initializeFlashToast();
